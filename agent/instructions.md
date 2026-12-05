@@ -138,7 +138,7 @@ Read `agent/editorial-standard.md` if you have not. Then, for each subtopic:
 
 Choose three *Top stories* across all subtopics: the day's most significant stories, as headlines. They go in the edition's `today` list and the page renders them at the top, linked to their stories.
 
-Write `out/stories.json`:
+Write `out/stories.json`. Write it and `out/edition.json` with the file-writing tool; a shell heredoc or `echo` expands `$7` and `$1` to nothing, so "$7bn" is published as "bn". If a shell is the only way, quote the heredoc (`<<'EOF'`). `pp.mjs stories` refuses a file whose figures show this.
 
 ```json
 {"stories": [{

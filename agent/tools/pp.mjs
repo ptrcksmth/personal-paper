@@ -56,6 +56,22 @@ async function call(method, path, body) {
 }
 const load = (f) => JSON.parse(readFileSync(f, "utf8"));
 
+// A file written through an unquoted shell heredoc or echo loses "$" plus the digit after it ("$7bn"
+// becomes "bn", "$1.48bn" ".48bn", "$100 billion" "00 billion"). Refuse to post text that shows it.
+const SHELL_EATEN = /(?:^|[\s(])(?:\.\d|(?:bn|tn)\b|0\d[\d.]*\s?(?:bn|tn|m|billion|million|trillion)\b)| {2}(?:billion|million|trillion)\b/;
+function checkFigures(body) {
+  const hits = [];
+  for (const s of body.stories || []) for (const k of ["headline", "summary", "why_it_matters"]) {
+    const m = (s[k] || "").match(SHELL_EATEN);
+    if (m) hits.push(`${s.id} ${k}: "...${s[k].slice(Math.max(0, m.index - 30), m.index + 30)}..."`);
+  }
+  if (!hits.length) return body;
+  console.error("Refusing to post: dollar figures look stripped by the shell. Rewrite the file with the file-writing tool,");
+  console.error("or a quoted heredoc (<<'EOF'), restoring each figure from its source:");
+  for (const h of hits) console.error("  " + h);
+  process.exit(1);
+}
+
 switch (cmd) {
   case "topic":     await call("GET", `/registry/${a1}.json`); break;
   case "archive":   await call("GET", `/${a1}/archive.json?days=${opt("--days", "14")}`); break;
@@ -67,7 +83,7 @@ switch (cmd) {
   case "flag-handled": await call("POST", `/api/candidates/${a1}/flag-handled`, load(a2)); break;
   case "run-open":  await call("POST", `/api/runs`, load(a1)); break;
   case "run-close": await call("PATCH", `/api/runs/${encodeURIComponent(a1)}`, load(a2)); break;
-  case "stories":   await call("POST", `/api/stories`, load(a1)); break;
+  case "stories":   await call("POST", `/api/stories`, checkFigures(load(a1))); break;
   case "edition":   await call("POST", `/api/editions`, load(a1)); break;
   case "handled":   await call("POST", `/api/direction/${a1}/handled`, load(a2)); break;
   case "put-topic": await call("POST", `/api/topics/${a1}`, load(a2)); break;
