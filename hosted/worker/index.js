@@ -9,6 +9,9 @@ function slugify(s) {
   return String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 }
 
+// A word whose period does not end a sentence: dotted abbreviations (U.S., p.m.), initials (F.), titles and short forms.
+const ABBREV = /^["'(“‘]?(?:(?:[A-Za-z]\.){2,}|[A-Z]\.|(?:Mr|Mrs|Ms|Dr|Prof|Gov|Lt|Sen|Rep|Gen|Col|Capt|Cmdr|Adm|Maj|Sgt|Cpl|Pvt|Rev|Hon|Pres|St|Ft|Mt|Ave|Blvd|Jr|Sr|No|Nos|Vol|vs|etc|approx|Inc|Corp|Co|Ltd|Bros|Jan|Feb|Mar|Apr|Aug|Sept?|Oct|Nov|Dec)\.)$/;
+
 // ---------------------------------------------------------------------------
 // Routing
 // ---------------------------------------------------------------------------
@@ -521,7 +524,15 @@ async function editionPage(env, topic, date) {
   const allSubtopics = [...new Set([...subtopicsInBody, ...stories.map((s) => s.subtopic)])];
   const groups = allSubtopics.map((id) => ({ id, name: subtopicName[id] || id, stories: stories.filter((s) => s.subtopic === id) })).filter((g) => g.stories.length);
   const byId = Object.fromEntries(stories.map((s) => [s.id, s]));
-  const firstSentence = (t) => { const m = String(t || "").match(/^.*?[.!?](?=\s|$)/); return m ? m[0] : String(t || ""); };
+  const firstSentence = (t) => {
+    const s = String(t || "");
+    for (const m of s.matchAll(/[.!?](?=\s|$)/g)) {
+      const word = s.slice(0, m.index + 1).split(/[\s-]/).pop();
+      if (m[0] === "." && ABBREV.test(word)) continue;
+      return s.slice(0, m.index + 1);
+    }
+    return s;
+  };
   const publisherOf = (s) => { const c = (s.coverage || []).find((x) => x.url === s.url); return (c?.publisher || s.surfaced_by || "").replace(/\s*\(via [^)]*\)/, ""); };
   const fmtDate = (d) => d ? new Date(String(d).slice(0, 10) + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
   const metaLine = (s) => `<span class="meta">${esc(publisherOf(s))}${s.published_at ? ` · ${esc(fmtDate(s.published_at))}` : ""}${s.basis === "headline-only" ? ' · <span class="badge">headline only</span>' : ""}${s.directed ? ' · <span class="badge">directed</span>' : ""}</span>`;
